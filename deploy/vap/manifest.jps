@@ -1,0 +1,53 @@
+# Instalação da API do RAG num PaaS Virtuozzo Application Platform (JPS).
+# Importar no painel: Import > URL ou Local File. Cria dois containers:
+#   sqldb: Postgres 17 com pgvector, disco persistente
+#   cp:    API do RAG (mesma imagem do servidor MCP, comando copilot-rag)
+# Os tokens são gerados na instalação e aparecem na tela final.
+type: install
+version: 1.5
+id: infra-copilot-rag
+name: Infra Copilot RAG
+description: API de busca híbrida (pgvector + full-text) sobre runbooks e postmortems.
+
+globals:
+  DB_PASS: ${fn.password(24)}
+  API_TOKEN: ${fn.password(48)}
+  ADMIN_TOKEN: ${fn.password(48)}
+
+env:
+  sslstate: true # HTTPS pelo balanceador compartilhado da plataforma
+
+nodes:
+  - nodeGroup: sqldb
+    displayName: Postgres + pgvector
+    image: pgvector/pgvector:pg17
+    cloudlets: 8
+    fixedCloudlets: 2
+    volumes:
+      - /var/lib/postgresql/data
+    env:
+      POSTGRES_USER: copilot
+      POSTGRES_DB: copilot
+      POSTGRES_PASSWORD: ${globals.DB_PASS}
+
+  - nodeGroup: cp
+    displayName: RAG API
+    image: ghcr.io/carriel2/infra-copilot:latest
+    cmd: copilot-rag
+    cloudlets: 16 # o modelo de embedding ocupa ~400 MB em memória
+    fixedCloudlets: 4
+    links: sqldb:db
+    env:
+      DATABASE_URL: postgresql://copilot:${globals.DB_PASS}@db:5432/copilot
+      RAG_API_TOKEN: ${globals.API_TOKEN}
+      RAG_ADMIN_TOKEN: ${globals.ADMIN_TOKEN}
+      RAG_PORT: 8080
+      JELASTIC_EXPOSE: 8080 # porta que o balanceador compartilhado encaminha
+
+success: |
+  API do RAG no ar em **${env.url}**
+
+  - Token de leitura (vai no Secret do servidor MCP como RAG_TOKEN): `${globals.API_TOKEN}`
+  - Token de admin (só no CI que faz a ingestão, como RAG_ADMIN_TOKEN): `${globals.ADMIN_TOKEN}`
+
+  Guarde os dois num gerenciador de senhas; eles não são mostrados de novo.

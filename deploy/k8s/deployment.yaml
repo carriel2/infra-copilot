@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: infra-copilot
+  labels:
+    app.kubernetes.io/name: infra-copilot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: infra-copilot
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: infra-copilot
+    spec:
+      serviceAccountName: infra-copilot
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      # Fora dos servers (etcd + API), como o resto do que é pesado no gitops-platform.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      containers:
+        - name: mcp
+          image: ghcr.io/carriel2/infra-copilot:latest # o CI troca pela tag sha-xxxx
+          command: ["copilot-mcp"]
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - { name: MCP_TRANSPORT, value: http }
+            - { name: MCP_HOST, value: 0.0.0.0 }
+            - { name: MCP_ALLOWED_HOSTS, value: copilot.198.51.100.10.nip.io }
+            - { name: ALLOWED_NAMESPACES, value: "platform-app-dev,platform-app-prod,argocd,monitoring,argo-rollouts,infra-copilot" }
+            - { name: PROMETHEUS_URL, value: "http://kps-prometheus.monitoring.svc:9090" }
+            - { name: ALERTMANAGER_URL, value: "http://kps-alertmanager.monitoring.svc:9093" }
+            - { name: LOKI_URL, value: "http://loki.monitoring.svc:3100" }
+          envFrom:
+            # MCP_TOKEN, RAG_URL e RAG_TOKEN. Vem de um SealedSecret (ver sealedsecret.example.yaml).
+            - secretRef:
+                name: infra-copilot
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: infra-copilot
+  labels:
+    app.kubernetes.io/name: infra-copilot
+spec:
+  selector:
+    app.kubernetes.io/name: infra-copilot
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -1,0 +1,34 @@
+# Ambiente local: Postgres com pgvector + API do RAG.
+# O servidor MCP roda fora do compose, aberto pelo próprio cliente (Claude Code) via stdio.
+#
+#   cp .env.example .env   # preencha os tokens
+#   docker compose -f deploy/compose.yaml --env-file .env up -d --build
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: copilot
+      POSTGRES_DB: copilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-copilot-local}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U copilot"]
+      interval: 5s
+      retries: 10
+
+  rag:
+    build: ..
+    command: ["copilot-rag"]
+    environment:
+      DATABASE_URL: postgresql://copilot:${POSTGRES_PASSWORD:-copilot-local}@db:5432/copilot
+      RAG_API_TOKEN: ${RAG_API_TOKEN:?defina RAG_API_TOKEN no .env}
+      RAG_ADMIN_TOKEN: ${RAG_ADMIN_TOKEN:?defina RAG_ADMIN_TOKEN no .env}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

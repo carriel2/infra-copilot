@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: infra-copilot
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - deployment.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+  # - sealedsecret.yaml   # gerado com kubeseal (ver sealedsecret.example.yaml)

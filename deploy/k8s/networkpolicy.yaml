@@ -1,0 +1,33 @@
+# Entrada: só o Traefik (ingress). Saída: DNS, API do Kubernetes, observabilidade
+# e HTTPS para a API do RAG no PaaS. O k3s aplica NetworkPolicy (kube-router embutido).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: infra-copilot
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: infra-copilot
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports:
+        - { port: 8000, protocol: TCP }
+  egress:
+    - ports: # DNS
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - ports: # API do Kubernetes (IP dos servers / VIP do LB) e RAG via HTTPS
+        - { port: 6443, protocol: TCP }
+        - { port: 443, protocol: TCP }
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+      ports:
+        - { port: 9090, protocol: TCP } # Prometheus
+        - { port: 9093, protocol: TCP } # Alertmanager
+        - { port: 3100, protocol: TCP } # Loki

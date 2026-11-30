@@ -1,0 +1,43 @@
+# O que o copilot pode ver no cluster. Só get/list: nenhum verbo de escrita.
+# Ficam de fora de propósito:
+#   - secrets e configmaps (podem conter credenciais);
+#   - pods/exec, pods/portforward (seriam acesso de shell);
+#   - qualquer create/update/patch/delete.
+# Confira com:
+#   kubectl auth can-i --list --as=system:serviceaccount:infra-copilot:infra-copilot
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: infra-copilot
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: infra-copilot-readonly
+rules:
+  - apiGroups: [""]
+    resources: [nodes, namespaces, pods, pods/log, events, services, endpoints, persistentvolumeclaims]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [get, list]
+  - apiGroups: [events.k8s.io]
+    resources: [events]
+    verbs: [get, list]
+  - apiGroups: [argoproj.io]
+    resources: [applications, rollouts, analysisruns]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: infra-copilot-readonly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: infra-copilot-readonly
+subjects:
+  - kind: ServiceAccount
+    name: infra-copilot
+    namespace: infra-copilot

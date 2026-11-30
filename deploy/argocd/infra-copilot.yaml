@@ -1,0 +1,24 @@
+# Application para colocar em clusters/lab/ do repositório GitOps (e listar no kustomization).
+# Projeto "platform" porque o app cria um ClusterRole (o projeto "apps" não permite).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: infra-copilot
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2" # depois de monitoring, loki e cert-manager
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/carriel2/infra-copilot.git
+    targetRevision: main
+    path: deploy/k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: infra-copilot
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false # o namespace vem do repo, com o label de Pod Security
