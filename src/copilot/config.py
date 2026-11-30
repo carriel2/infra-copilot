@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -15,6 +15,16 @@ def _csv(value: str | list[str]) -> list[str]:
 
 
 CsvList = Annotated[list[str], NoDecode]
+
+# Um token vazio ou curto vira porta aberta (ex.: placeholder do instalador que não foi
+# preenchido). Melhor o processo não subir do que subir sem proteção.
+MIN_TOKEN_LEN = 24
+
+
+def _strong(value: SecretStr | None, name: str) -> SecretStr | None:
+    if value is not None and len(value.get_secret_value().strip()) < MIN_TOKEN_LEN:
+        raise ValueError(f"{name} precisa ter pelo menos {MIN_TOKEN_LEN} caracteres (gere com: openssl rand -hex 32)")
+    return value
 
 
 class McpSettings(BaseSettings):
@@ -50,6 +60,11 @@ class McpSettings(BaseSettings):
     http_timeout_seconds: float = 15.0
     max_output_chars: int = 12_000
 
+    @field_validator("mcp_token")
+    @classmethod
+    def _mcp_token_strong(cls, v: SecretStr | None) -> SecretStr | None:
+        return _strong(v, "MCP_TOKEN")
+
     def model_post_init(self, __context: object) -> None:
         self.mcp_allowed_hosts = _csv(self.mcp_allowed_hosts)
         self.allowed_namespaces = _csv(self.allowed_namespaces)
@@ -68,3 +83,14 @@ class RagSettings(BaseSettings):
     embed_dim: int = 384
     rag_host: str = "0.0.0.0"  # noqa: S104 - roda em container
     rag_port: int = 8080
+
+    @field_validator("rag_api_token", "rag_admin_token")
+    @classmethod
+    def _tokens_strong(cls, v: SecretStr, info) -> SecretStr:  # noqa: ANN001
+        return _strong(v, info.field_name.upper())
+
+    @model_validator(mode="after")
+    def _tokens_differ(self) -> RagSettings:
+        if self.rag_api_token.get_secret_value() == self.rag_admin_token.get_secret_value():
+            raise ValueError("RAG_API_TOKEN e RAG_ADMIN_TOKEN precisam ser diferentes")
+        return self
