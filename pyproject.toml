@@ -12,6 +12,7 @@ dependencies = [
   "uvicorn>=0.30",
   "psycopg[binary]>=3.2",
   "pgvector>=0.3",
+  "numpy>=1.26",  # o pgvector >= 0.5 não traz mais o numpy junto
   "pydantic-settings>=2.4",
 ]
 
