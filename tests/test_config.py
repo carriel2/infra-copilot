@@ -32,3 +32,13 @@ def test_mcp_token_optional_but_strong_when_set():
     assert McpSettings(_env_file=None).mcp_token is None
     with pytest.raises(ValidationError, match="MCP_TOKEN"):
         McpSettings(_env_file=None, mcp_token="123")
+
+
+def test_listas_vem_de_variavel_separada_por_virgula(monkeypatch):
+    from copilot.config import McpSettings
+
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", "copilot.exemplo.com")
+    monkeypatch.setenv("ALLOWED_NAMESPACES", "platform-app-dev, argocd ,,monitoring")
+    s = McpSettings(_env_file=None)
+    assert s.mcp_allowed_hosts == ["copilot.exemplo.com"]
+    assert s.allowed_namespaces == ["platform-app-dev", "argocd", "monitoring"]
