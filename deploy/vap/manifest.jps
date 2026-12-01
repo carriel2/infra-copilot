@@ -14,8 +14,9 @@ globals:
   API_TOKEN: ${fn.password(48)}
   ADMIN_TOKEN: ${fn.password(48)}
 
-env:
-  sslstate: true # HTTPS pelo balanceador compartilhado da plataforma
+# HTTPS pelo balanceador compartilhado da plataforma. Fica no topo: um bloco `env:` aqui é lido
+# como outra topologia, e a instalação termina "com sucesso" sem criar ambiente nenhum.
+ssl: true
 
 nodes:
   - nodeGroup: sqldb
