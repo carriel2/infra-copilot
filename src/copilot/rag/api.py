@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import hmac
 import logging
+import time
+from collections.abc import Callable
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -114,6 +116,27 @@ def create_app(store: Store, embedder: Embedder, api_token: str, admin_token: st
     return app
 
 
+def migrate_when_ready(
+    store: Store, attempts: int = 60, delay: float = 2.0, sleep: Callable[[float], None] = time.sleep
+) -> None:
+    """Cria o schema, esperando o banco aceitar conexões.
+
+    No PaaS os dois containers sobem juntos, e a API costuma ficar pronta antes do Postgres:
+    sem a espera, o processo morre com "connection refused" e não volta sozinho.
+    """
+    import psycopg
+
+    for attempt in range(1, attempts + 1):
+        try:
+            store.migrate()
+            return
+        except psycopg.OperationalError as exc:
+            if attempt == attempts:
+                raise
+            log.warning("banco ainda indisponível (tentativa %d/%d): %s", attempt, attempts, exc)
+            sleep(delay)
+
+
 def main() -> None:
     import uvicorn
 
@@ -124,7 +147,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = RagSettings()
     store = PgStore(settings.database_url.get_secret_value(), settings.embed_dim)
-    store.migrate()
+    migrate_when_ready(store)
     app = create_app(
         store,
         FastEmbedder(settings.embed_model, settings.embed_dim),
