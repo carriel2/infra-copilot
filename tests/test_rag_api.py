@@ -80,3 +80,38 @@ def test_full_sync_removes_missing_sources(client):
 def test_rejects_weird_source_names(client):
     r = ingest(client, [{"source": "../../etc/passwd; DROP", "content": "x"}])
     assert r.status_code == 422
+
+
+class _FlakyStore:
+    def __init__(self, failures: int):
+        self.failures = failures
+        self.calls = 0
+
+    def migrate(self) -> None:
+        import psycopg
+
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise psycopg.OperationalError("connection refused")
+
+
+def test_migrate_espera_o_banco_subir():
+    from copilot.rag.api import migrate_when_ready
+
+    store = _FlakyStore(failures=2)
+    sleeps: list[float] = []
+    migrate_when_ready(store, attempts=5, delay=1.5, sleep=sleeps.append)
+    assert store.calls == 3
+    assert sleeps == [1.5, 1.5]
+
+
+def test_migrate_desiste_depois_das_tentativas():
+    import psycopg
+    import pytest
+
+    from copilot.rag.api import migrate_when_ready
+
+    store = _FlakyStore(failures=10)
+    with pytest.raises(psycopg.OperationalError):
+        migrate_when_ready(store, attempts=3, delay=0, sleep=lambda _: None)
+    assert store.calls == 3
