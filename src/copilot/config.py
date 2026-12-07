@@ -65,9 +65,12 @@ class McpSettings(BaseSettings):
     def _mcp_token_strong(cls, v: SecretStr | None) -> SecretStr | None:
         return _strong(v, "MCP_TOKEN")
 
-    def model_post_init(self, __context: object) -> None:
-        self.mcp_allowed_hosts = _csv(self.mcp_allowed_hosts)
-        self.allowed_namespaces = _csv(self.allowed_namespaces)
+    # Tem que rodar antes da validação do tipo: com NoDecode a variável chega como texto
+    # ("a,b"), e list[str] recusaria o texto antes de qualquer pós-processamento.
+    @field_validator("mcp_allowed_hosts", "allowed_namespaces", mode="before")
+    @classmethod
+    def _split_csv(cls, v: str | list[str]) -> list[str]:
+        return _csv(v)
 
 
 class RagSettings(BaseSettings):
