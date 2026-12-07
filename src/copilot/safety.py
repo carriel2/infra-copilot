@@ -34,9 +34,11 @@ _SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
         "[REDACTED_PRIVATE_KEY]",
     ),
     # chave=valor / chave: valor para nomes que costumam guardar segredo.
+    # O plural no fim do nome (sealed-secrets, max_tokens) é nome de coleção ou de recurso,
+    # não um campo de credencial: sem essa exceção, "sealed-secrets: sync=Synced" sumia.
     (
         re.compile(
-            r"(?i)\b([\w.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)[\w.-]*)"
+            r"(?i)\b([\w.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)(?!s(?![\w.-]))[\w.-]*)"
             r"(\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|[^\s,;&\"']+)"
         ),
         r"\1\2[REDACTED]",

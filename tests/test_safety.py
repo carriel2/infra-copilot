@@ -20,6 +20,19 @@ def test_redact_keeps_normal_text():
     assert safety.redact(line) == line
 
 
+def test_redact_keeps_plural_resource_names():
+    # Achado no cluster: a linha do app sealed-secrets do Argo CD saía como [REDACTED].
+    for line in ("- sealed-secrets: sync=Synced, health=Healthy", "max_tokens: 4096", "secrets: 3"):
+        assert safety.redact(line) == line
+
+
+def test_redact_still_masks_singular_and_compound_keys():
+    text = "client_secret: abc123 secret=s1 db_password=p1 secret_key: k1 tokenValue=t1"
+    out = safety.redact(text)
+    for leaked in ("abc123", "s1", "p1", "k1", "t1"):
+        assert leaked not in out
+
+
 def test_truncate_says_how_much_was_cut():
     out = safety.truncate("x" * 100, max_chars=10)
     assert out.startswith("x" * 10)
