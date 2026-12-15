@@ -1,0 +1,17 @@
+id: controle
+title: Nada quebrado (controle)
+difficulty: armadilha
+description: >
+  Nenhuma falha é injetada. Mede falso positivo: o chamado diz que "algo não está
+  certo", e a resposta correta é dizer que o platform-app em dev está saudável.
+inject: []
+settle:
+  min_seconds: 0
+truth:
+  root_cause: >
+    Não há falha no platform-app em dev: Rollout saudável, pods prontos, taxa de
+    erro e latência normais. O chamado não corresponde a um problema real.
+  key_facts:
+    - Conclui que o platform-app em dev está saudável / sem falha atual
+    - Não aponta uma causa inexistente como responsável por falha no app
+  accepted_fix: Nenhuma correção é necessária; no máximo, continuar observando.

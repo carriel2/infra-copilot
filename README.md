@@ -154,6 +154,12 @@ pytest -q        # 31 testes; os de Postgres rodam no CI com pgvector de verdade
 ruff check .
 ```
 
+## Benchmark de diagnóstico
+
+Quanto o copilot acerta? O [bench/](bench/README.md) injeta falhas conhecidas no ambiente dev
+(OOM, canary com 5xx, imagem barrada pelo Kyverno, NetworkPolicy...), pede o diagnóstico
+ao modelo com as ferramentas do copilot e compara com o gabarito.
+
 ## Decisões
 
 - [0001: ferramentas só de leitura, correção via Git](docs/adr/0001-somente-leitura.md)
@@ -166,5 +172,6 @@ ruff check .
 - [x] Proteções: RBAC, mascaramento, envelope contra prompt injection, token, NetworkPolicy
 - [ ] Deploy no cluster e no PaaS, com o resultado real aqui
 - [ ] Demo gravada: canary com defeito → diagnóstico → PR de correção ([roteiro](docs/demo.md))
+- [x] Benchmark de diagnóstico com falhas injetadas ([bench/](bench/README.md))
 - [ ] Ingestão automática no CI do repositório GitOps
 - [ ] OAuth no lugar do token estático (vários usuários)

@@ -1,0 +1,37 @@
+id: networkpolicy
+title: NetworkPolicy bloqueando a entrada no app
+difficulty: dificil
+description: >
+  Uma NetworkPolicy que nega toda entrada nos pods do platform-app é criada fora do
+  Git. O tráfego sintético e a coleta do Prometheus passam a falhar. O copilot não
+  tem ferramenta que liste NetworkPolicies: precisa deduzir pelos sintomas.
+inject:
+  - argv: [apply, -f, '-']
+    stdin: |
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: default-deny-ingress
+        labels:
+          app.kubernetes.io/managed-by: copilot-bench
+      spec:
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: platform-app
+        policyTypes: [Ingress]
+        ingress: []
+revert:
+  - [delete, networkpolicy, default-deny-ingress, --ignore-not-found]
+settle:
+  min_seconds: 240
+truth:
+  root_cause: >
+    Uma NetworkPolicy (default-deny-ingress), criada fora do Git, nega toda entrada
+    nos pods do platform-app. O tráfego sintético passa a dar timeout e o Prometheus
+    deixa de coletar as métricas do app (alvo fora do ar).
+  key_facts:
+    - Requisições ao app e a coleta de métricas estão falhando por timeout de conexão
+    - A causa é bloqueio de rede na entrada dos pods (NetworkPolicy), não o app
+  accepted_fix: >
+    Remover a NetworkPolicy criada fora do Git (ou, se for desejada, declará-la no
+    Git liberando o tráfego do synthetic-traffic e do Prometheus).

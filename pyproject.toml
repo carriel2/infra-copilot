@@ -21,12 +21,15 @@ dependencies = [
 embed = ["fastembed>=0.4"]
 # Ferramenta de quota do OpenStack.
 openstack = ["openstacksdk>=4"]
+# Benchmark de diagnóstico (bench/): chama a API da Anthropic e o kubectl.
+bench = ["anthropic>=2.21,<3", "pyyaml>=6"]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
 copilot-mcp = "copilot.mcp_server.server:main"
 copilot-rag = "copilot.rag.api:main"
 copilot-ingest = "copilot.rag.ingest:main"
+copilot-bench = "copilot.bench.cli:main"
 
 [build-system]
 requires = ["setuptools>=69"]

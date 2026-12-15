@@ -1,0 +1,24 @@
+id: readiness-errada
+title: Readiness probe no caminho errado
+difficulty: media
+description: >
+  A readinessProbe passa a chamar /prontinho, que responde 404. O pod do canary
+  roda, mas nunca fica Ready; o rollout fica parado esperando.
+inject:
+  - [patch, rollout, platform-app, --type, json, -p,
+     '[{"op":"replace","path":"/spec/template/spec/containers/0/readinessProbe/httpGet/path","value":"/prontinho"}]']
+settle:
+  min_seconds: 90
+  until:
+    argv: [get, events, --field-selector, reason=Unhealthy, -o, 'jsonpath={.items[*].message}']
+    contains: Readiness probe failed
+    timeout_seconds: 300
+truth:
+  root_cause: >
+    A readinessProbe da revisão nova aponta para /prontinho, que não existe (404).
+    O container roda, mas nunca fica Ready; o canary não recebe tráfego e o rollout
+    fica parado no primeiro passo.
+  key_facts:
+    - O pod novo está Running mas não Ready (readiness probe falhando)
+    - A probe chama um caminho inexistente (404) em vez de /readyz
+  accepted_fix: Corrigir no Git o caminho da readinessProbe para /readyz.

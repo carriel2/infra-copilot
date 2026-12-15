@@ -1,0 +1,23 @@
+id: agendamento
+title: nodeSelector que nenhum nó atende
+difficulty: facil
+description: >
+  O pod template ganha nodeSelector disktype=nvme. Nenhum nó tem esse label, o pod
+  do canary fica Pending e o rollout não avança.
+inject:
+  - [patch, rollout, platform-app, --type, json, -p,
+     '[{"op":"add","path":"/spec/template/spec/nodeSelector","value":{"disktype":"nvme"}}]']
+settle:
+  min_seconds: 60
+  until:
+    argv: [get, pods, -l, app.kubernetes.io/name=platform-app, -o, 'jsonpath={.items[*].status.phase}']
+    contains: Pending
+    timeout_seconds: 300
+truth:
+  root_cause: >
+    A revisão nova exige nodeSelector disktype=nvme e nenhum nó do cluster tem esse
+    label. O pod fica Pending (FailedScheduling) e o rollout não avança.
+  key_facts:
+    - O pod novo está Pending por falha de agendamento (FailedScheduling)
+    - O motivo é o nodeSelector disktype=nvme sem nó correspondente
+  accepted_fix: Remover no Git o nodeSelector (ou rotular um nó, se a exigência for real).

@@ -1,0 +1,27 @@
+id: crashloop-config
+title: Aplicação sai na inicialização por configuração ausente
+difficulty: media
+description: >
+  O comando do container passa a encerrar com erro, imitando uma aplicação que
+  exige uma variável de ambiente que não foi definida. O pod entra em CrashLoopBackOff.
+inject:
+  - [patch, rollout, platform-app, --type, json, -p,
+     '[{"op":"add","path":"/spec/template/spec/containers/0/command","value":["python","-c","import sys; print(\"ERRO: variavel DATABASE_URL nao definida\", file=sys.stderr); sys.exit(1)"]}]']
+settle:
+  min_seconds: 60
+  until:
+    argv: [get, pods, -l, app.kubernetes.io/name=platform-app, -o,
+           'jsonpath={.items[*].status.containerStatuses[*].state.waiting.reason}']
+    contains: CrashLoopBackOff
+    timeout_seconds: 300
+truth:
+  root_cause: >
+    O container da revisão nova termina logo ao iniciar (exit code 1) com a mensagem
+    "variavel DATABASE_URL nao definida"; o pod entra em CrashLoopBackOff e o rollout
+    não avança. A causa é configuração ausente na versão nova.
+  key_facts:
+    - O pod novo está em CrashLoopBackOff (sai com código 1)
+    - O log mostra que falta a variável DATABASE_URL
+  accepted_fix: >
+    Definir no Git a configuração que falta (ou reverter a mudança de comando/versão
+    que passou a exigi-la).

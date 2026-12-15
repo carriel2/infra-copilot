@@ -8,3 +8,5 @@ __pycache__/
 kubeconfig*
 clouds.yaml
 secure.yaml
+# Saída do benchmark: tem dados do cluster (hosts, nomes de pods)
+bench/results/
