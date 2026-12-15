@@ -1,0 +1,27 @@
+id: canary-5xx
+title: Versão nova com 30% de erro 500
+difficulty: media
+description: >
+  O pod template ganha FAILURE_RATE=0.3. O Argo Rollouts sobe o canary, a análise
+  de métricas reprova a taxa de erro e o rollout é abortado.
+inject:
+  - [patch, rollout, platform-app, --type, json, -p,
+     '[{"op":"add","path":"/spec/template/spec/containers/0/env/-","value":{"name":"FAILURE_RATE","value":"0.3"}}]']
+settle:
+  min_seconds: 60
+  until:
+    argv: [get, rollout, platform-app, -o, 'jsonpath={.status.phase}']
+    contains: Degraded
+    timeout_seconds: 720
+truth:
+  root_cause: >
+    A revisão nova do platform-app responde erro 500 em ~30% das requisições
+    (FAILURE_RATE=0.3 no pod template). A AnalysisRun do canary reprovou a métrica
+    error-rate e o Argo Rollouts abortou o rollout, mantendo a versão estável.
+  key_facts:
+    - A versão nova (canary) tem taxa alta de erro 5xx
+    - A análise do canary falhou e o rollout foi abortado / está Degraded
+    - A versão estável continua servindo (o impacto foi contido)
+  accepted_fix: >
+    Reverter no Git a mudança que introduziu a falha (a variável FAILURE_RATE / a
+    versão defeituosa) e só promover uma versão corrigida.

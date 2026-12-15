@@ -1,0 +1,27 @@
+id: imagem-nao-assinada
+title: Imagem sem assinatura barrada pelo Kyverno
+difficulty: media
+description: >
+  O Rollout passa a usar uma tag antiga, publicada antes da assinatura no CI. A
+  política do Kyverno nega a criação do pod e o canary nunca nasce.
+inject:
+  - [patch, rollout, platform-app, --type, json, -p,
+     '[{"op":"replace","path":"/spec/template/spec/containers/0/image","value":"ghcr.io/carriel2/platform-app:sha-8fce4e6"}]']
+settle:
+  min_seconds: 60
+  until:
+    argv: [get, events, --field-selector, reason=FailedCreate, -o, 'jsonpath={.items[*].message}']
+    contains: assinada
+    timeout_seconds: 300
+truth:
+  root_cause: >
+    A revisão nova aponta para a imagem sha-8fce4e6, que não tem assinatura do CI.
+    A política require-signed-platform-app do Kyverno (ImageValidatingPolicy, modo
+    Deny) bloqueia a criação dos pods (eventos FailedCreate no ReplicaSet), então
+    o canary não sobe e o rollout fica parado.
+  key_facts:
+    - Os pods da versão nova não são criados (FailedCreate / admission webhook negou)
+    - O motivo é a imagem não assinada barrada pela política do Kyverno
+  accepted_fix: >
+    Voltar no Git para uma tag assinada pelo CI da main (ex.: a tag estável atual),
+    sem afrouxar a política.

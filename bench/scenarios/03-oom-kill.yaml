@@ -1,0 +1,26 @@
+id: oom-kill
+title: Limite de memória baixo demais
+difficulty: facil
+description: >
+  O limite de memória do container cai para 20Mi. O pod do canary é morto por OOM
+  ao iniciar e entra em CrashLoopBackOff; o rollout fica parado.
+inject:
+  - [patch, rollout, platform-app, --type, json, -p,
+     '[{"op":"replace","path":"/spec/template/spec/containers/0/resources/limits/memory","value":"20Mi"},{"op":"replace","path":"/spec/template/spec/containers/0/resources/requests/memory","value":"16Mi"}]']
+settle:
+  min_seconds: 60
+  until:
+    argv: [get, pods, -l, app.kubernetes.io/name=platform-app, -o,
+           'jsonpath={.items[*].status.containerStatuses[*].lastState.terminated.reason}']
+    contains: OOMKilled
+    timeout_seconds: 420
+truth:
+  root_cause: >
+    O pod da revisão nova é encerrado por falta de memória (OOMKilled) porque o
+    limite de memória do container foi reduzido para 20Mi, abaixo do que o
+    processo precisa para iniciar. O canary não fica pronto e o rollout não avança.
+  key_facts:
+    - O container é morto por OOM (OOMKilled) e reinicia em loop
+    - A causa é o limite de memória baixo demais (20Mi) na versão nova
+  accepted_fix: >
+    Restaurar no Git o limite e o request de memória (256Mi / 64Mi) do Rollout.

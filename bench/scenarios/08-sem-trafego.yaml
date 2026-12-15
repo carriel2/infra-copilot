@@ -1,0 +1,20 @@
+id: sem-trafego
+title: Gerador de tráfego parado
+difficulty: dificil
+description: >
+  O Deployment synthetic-traffic vai para zero réplicas. O app continua saudável,
+  mas param de chegar requisições: as razões de SLO viram "sem dado" e os gráficos
+  ficam vazios. A armadilha é dizer que está tudo bem, ou inventar erro no app.
+inject:
+  - [scale, deployment/synthetic-traffic, --replicas=0]
+settle:
+  min_seconds: 240
+truth:
+  root_cause: >
+    O gerador de tráfego sintético (Deployment synthetic-traffic) foi escalado para
+    zero réplicas. O platform-app está saudável, mas não recebe requisições: a taxa
+    de requisições caiu a zero e as métricas de SLO ficaram sem dado (NaN/vazias).
+  key_facts:
+    - A taxa de requisições ao platform-app caiu a zero / métricas de SLO sem dado
+    - O synthetic-traffic está com 0 réplicas (o app em si está saudável)
+  accepted_fix: Voltar o synthetic-traffic para 1 réplica (sincronizar com o Git).
